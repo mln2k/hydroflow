@@ -6,3 +6,5 @@
 .topbar nav span{display:inline}@media print{.menu-toggle{display:none}}
 
 .heading>div{min-width:0;max-width:100%}h1,h2,h3,.project-meta,.panel-body{overflow-wrap:anywhere}
+
+.sidebar nav a[aria-current="page"]{background:#dbeafe;color:#153a78;font-weight:700}
