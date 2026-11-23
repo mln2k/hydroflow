@@ -12,3 +12,5 @@
 .projects > .empty{grid-column:1/-1;text-align:center}
 
 .users-table{table-layout:fixed;min-width:740px}.users-table td{overflow-wrap:anywhere;vertical-align:middle}.users-table th:nth-child(4){width:135px}.users-table th:last-child{width:245px}.users-table td:last-child button{min-width:108px}
+
+.task-status-control{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0 20px}.task-status-control button{justify-self:start}
