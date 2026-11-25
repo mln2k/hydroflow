@@ -16,3 +16,5 @@
 .task-status-control{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0 20px}.task-status-control button{justify-self:start}
 
 .comments{padding:16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px}.comments h3{margin:0 0 14px}.comments .comment{padding:10px 12px;margin:8px 0;background:white;border-radius:6px;overflow-wrap:anywhere}
+
+.required-mark{color:#b91c1c}
