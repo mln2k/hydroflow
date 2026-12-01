@@ -24,3 +24,5 @@
 a.brand{display:inline-block;text-decoration:none}
 
 :root{--accent:#2563eb;--dark:#102a56;--line:#dbe5f1}.sidebar,.login-art{background:#102a56}.brand span{color:#93c5fd}.sidebar nav a:hover,.sidebar button:hover{background:#203e73}.sidebar nav a.active{background:#dbeafe;color:#153a78}.topbar a{color:#1d4ed8}
+
+.brand{font-family:"Arial Black",Arial,sans-serif;font-weight:900}
