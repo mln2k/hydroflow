@@ -14,24 +14,35 @@ function updateClock(){
   if(clock)clock.textContent=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
 }
 setInterval(updateClock,1000);
+function projectMenu(){
+  const projects=state.projects.filter(p=>!p.archived_at);
+  if(!projects.length)return '';
+  return `<details class="project-menu" ${state.page==='projects'||state.p?'open':''}>
+    <summary>Доступные проекты</summary>
+    ${projects.map(p=>`<div class="project-menu-item">
+      ${navLink('/projects/'+p.id+'/overview',p.name)}
+      ${state.p?.id===p.id?Object.entries(sections).filter(([key])=>key!=='overview').map(([key,title])=>
+        navLink(projectURL()+'/'+(routes[key]||key),title)).join(''):''}</div>`).join('')}
+  </details>`;
+}
 function shell(content){
   const title=state.p?sections[state.tab]:globalTitles[state.page];
   document.title=title+' · ГидроFlow';
   const breadcrumbs=state.page==='projects'&&!state.p?'<span aria-current="page">Проекты</span>':`<a data-nav href="/projects">Проекты</a>${state.p?`<span aria-hidden="true"> → </span><a data-nav href="${projectURL()}/overview">${esc(state.p.name)}</a>`:''}<span aria-hidden="true"> → </span><span aria-current="page">${esc(title)}</span>`;
-  $('#app').innerHTML=`<div class="shell"><button class="menu-toggle" aria-controls="navigation" aria-expanded="false">Меню</button><aside class="sidebar" id="navigation"><a class="brand" data-nav href="/projects">Гидро<span>Flow</span></a><small>Управление разработкой ПО</small><nav aria-label="Основное меню">${navLink('/projects','Проекты')}${state.p?`<div class="workspace">${esc(state.p.name)}</div>`+Object.entries(sections).map(([key,value])=>navLink(projectURL()+'/'+(routes[key]||key),value)).join(''):''}${navLink('/account','Личный кабинет')}${navLink('/feedback','Обратная связь')}${navLink('/help','Справка')}${state.user.role==='ADMIN'?navLink('/admin/users','Команда и доступ')+navLink('/admin/feedback','Обращения пользователей'):''}</nav><div class="spacer"></div><button data-action="password">Сменить пароль</button><button data-action="logout">Выйти</button><div class="identity">${esc(state.user.full_name)}<br><small>Системная роль: ${esc(labels[state.user.role])}</small></div></aside><main class="main" id="main-content" tabindex="-1"><header class="topbar"><nav aria-label="Хлебные крошки">${breadcrumbs}</nav><div class="topbar-actions"><a data-nav href="/help">Инструкция</a><time data-local-clock></time></div></header><div class="content">${content}</div></main></div>`;
+  $('#app').innerHTML=`<div class="shell"><button class="menu-toggle" aria-controls="navigation" aria-expanded="false">Меню</button><aside class="sidebar" id="navigation"><a class="brand" data-nav href="/projects">Гидро<span>Flow</span></a><small>Управление разработкой ПО</small><nav aria-label="Основное меню">${navLink('/projects','Проекты')}${projectMenu()}${navLink('/account','Личный кабинет')}${navLink('/feedback','Обратная связь')}${navLink('/help','Справка')}${state.user.role==='ADMIN'?navLink('/admin/users','Команда и доступ')+navLink('/admin/feedback','Обращения пользователей'):''}</nav><div class="spacer"></div><button data-action="password">Сменить пароль</button><button data-action="logout">Выйти</button><div class="identity">${esc(state.user.full_name)}<br><small>Системная роль: ${esc(labels[state.user.role])}</small></div></aside><main class="main" id="main-content" tabindex="-1"><header class="topbar"><nav aria-label="Хлебные крошки">${breadcrumbs}</nav><div class="topbar-actions"><a data-nav href="/help">Инструкция</a><time data-local-clock></time></div></header><div class="content">${content}</div></main></div>`;
   updateClock();
   $('.menu-toggle').onclick=()=>{const open=$('.menu-toggle').getAttribute('aria-expanded')!=='true';$('.menu-toggle').setAttribute('aria-expanded',String(open));$('.sidebar').classList.toggle('is-open',open);};
 }
 async function loadProjects(){state.projects=await api('/projects');state.page='projects';state.p=null;locationFor('/projects');renderProjects();}
 async function openProject(id){state.p=await api('/projects/'+id);state.page='project';state.tab='overview';state.search='';locationFor(currentPath());renderProject();}
-async function refresh(){if(!state.user){renderLogin();return;}if(state.p){state.p=await api(projectURL());locationFor(currentPath());renderProject();}else await navigate(currentPath(),true);}
+async function refresh(){if(!state.user){renderLogin();return;}if(state.p){state.projects=await api('/projects');state.p=await api(projectURL());locationFor(currentPath());renderProject();}else await navigate(currentPath(),true);}
 async function navigate(path,replace=false){
   if(navigating)return;
   navigating=true;
   try{
     if(path==='/'||path==='/login')path='/projects';
     const match=path.match(/^\/projects\/([1-9][0-9]*)\/(overview|requirements|tasks|stages|documents|members|reports|activity)$/);
-    if(match){const p=await api('/projects/'+match[1]);state.p=p;state.page='project';state.tab=({reports:'report',activity:'audit'})[match[2]]||match[2];state.search='';renderProject();}
+    if(match){state.projects=await api('/projects');const p=await api('/projects/'+match[1]);state.p=p;state.page='project';state.tab=({reports:'report',activity:'audit'})[match[2]]||match[2];state.search='';renderProject();}
     else if(path==='/projects'){state.projects=await api('/projects');state.p=null;state.page='projects';renderProjects();}
     else if(path==='/account')await accountPage();
     else if(path==='/feedback')await feedbackPage(false);
