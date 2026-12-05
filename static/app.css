@@ -30,3 +30,5 @@ a.brand{display:inline-block;text-decoration:none}
 .topbar-actions{display:flex;align-items:center;gap:14px;flex-shrink:0}.topbar-actions time{font-variant-numeric:tabular-nums}
 
 .project-menu{padding-left:12px;color:#cbdcf8}.project-menu summary{cursor:pointer;padding:8px}.project-menu-item{padding-left:8px}.project-menu-item a:not(:first-child){padding-left:22px}
+
+@media(prefers-reduced-motion:no-preference){.content{animation:appear .16s ease-out}.sidebar a,.tabs button{transition:background-color .15s,color .15s}@keyframes appear{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
