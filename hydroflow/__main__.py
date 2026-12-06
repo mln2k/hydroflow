@@ -71,7 +71,7 @@ def main():
             if db.one('SELECT id FROM projects LIMIT 1'):
                 parser.error('Демонстрационные данные добавляются только в БД без проектов')
             people=[]
-            for role,name in [('PM','Елена Волкова'),('ANALYST','Алексей Морозов'),('DEV','Мария Соколова'),('QA','Иван Лебедев'),('VIEWER','Заказчик')]:
+            for role,name in [('PM','Елена Волкова'),('ANALYST','Алексей Морозов'),('DEV','Мария Соколова'),('QA','Иван Лебедев'),('VIEWER','Ольга Орлова')]:
                 password=secrets.token_urlsafe(15)
                 email=role.lower()+'@example.local'
                 uid=s.create_user(db,admin,dict(email=email,full_name=name,role=role,password=password))

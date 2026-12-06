@@ -90,6 +90,13 @@ def allow(role, roles):
         raise Error("Недостаточно прав для этого действия", 403)
 
 
+def account_name(data, role):
+    name = text(data, 'full_name', limit=150)
+    if role != 'ADMIN' and not re.fullmatch(r'[А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)* [А-ЯЁа-яё]+(?:-[А-ЯЁа-яё]+)*', name):
+        raise Error('Укажите имя и фамилию кириллицей через пробел')
+    return name
+
+
 def create_user(db, user, data):
     allow(user['role'], ('ADMIN',))
     email = text(data, 'email', limit=120).lower()
@@ -101,8 +108,9 @@ def create_user(db, user, data):
         password = hash_password(data.get('password'))
     except ValueError as e:
         raise Error(str(e)) from e
-    uid = db.insert('users', dict(email=email, full_name=text(data, 'full_name', limit=150),
-                    role=choice(data, 'role', ROLES), password_hash=password, active=1, created_at=now()))
+    role = choice(data, 'role', ROLES)
+    uid = db.insert('users', dict(email=email, full_name=account_name(data, role),
+                    role=role, password_hash=password, active=1, created_at=now()))
     audit(db, {**user, 'id':uid} if user.get('bootstrap') else user, None, 'create', 'users', uid)
     return uid
 
