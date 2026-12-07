@@ -3,7 +3,7 @@ import base64
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
-from .security import now, hash_password
+from .security import now, new_password_hash
 
 ROLES = ('ADMIN', 'PM', 'ANALYST', 'DEV', 'QA', 'VIEWER')
 PRIORITIES = ('low', 'medium', 'high', 'critical')
@@ -105,7 +105,7 @@ def create_user(db, user, data):
     if db.one('SELECT id FROM users WHERE email=?', (email,)):
         raise Error("Email уже зарегистрирован", 409)
     try:
-        password = hash_password(data.get('password'))
+        password = new_password_hash(data.get('password'))
     except ValueError as e:
         raise Error(str(e)) from e
     role = choice(data, 'role', ROLES)

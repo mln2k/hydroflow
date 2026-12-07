@@ -90,7 +90,7 @@ case 'download-version':{const rows=await api(projectURL()+'/'+entity+'/'+id+'/v
 case 'json-report':download('report.json',JSON.stringify(await api(projectURL()+'/report'),null,2),'application/json');break;case 'print':window.print();break;case 'users':await navigate('/admin/users');break;
 case 'edit-user':{const u=state.users.find(u=>u.id===id);formModal('Системная роль',select('Системная роль','role',['ADMIN','PM','ANALYST','DEV','QA','VIEWER'],u.role),data=>api('/users/'+id,'PATCH',data));break;}
 case 'toggle-user':await api('/users/'+id,'PATCH',{active:!state.users.find(u=>u.id===id).active});await usersPage();break;
-case 'new-user':formModal('Новый пользователь',field('Полное имя','full_name','','text',true)+field('Email','email','','email',true)+field('Начальный пароль','password','','password',true)+select('Системная роль','role',['PM','ANALYST','DEV','QA','VIEWER','ADMIN'],'DEV'),async data=>{await api('/users','POST',data);});break;
+case 'new-user':formModal('Новый пользователь',field('Полное имя','full_name','','text',true)+field('Email','email','','email',true)+field('Начальный пароль','password','','password',true)+'<p class="file-note">От 12 символов: A–Z, a–z, цифра и спецсимвол.</p>'+select('Системная роль','role',['PM','ANALYST','DEV','QA','VIEWER','ADMIN'],'DEV'),async data=>{await api('/users','POST',data);});break;
 case 'password':formModal('Сменить пароль',field('Текущий пароль','current_password','','password',true)+field('Новый пароль','password','','password',true),async data=>{await api('/password','POST',data);state.user=null;history.replaceState({},'','/login');});break;
 }}catch(error){toast(error.message);}finally{delete b.dataset.busy;}});
 document.addEventListener('change',async e=>{

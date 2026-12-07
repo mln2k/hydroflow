@@ -4,7 +4,7 @@ import threading
 import time
 from flask import Blueprint, g, jsonify, request
 from .. import services as s
-from ..security import hash_password, verify_password, token_hash, now, future
+from ..security import hash_password, new_password_hash, verify_password, token_hash, now, future
 from .common import api_view, session_cookie, public_user
 
 bp = Blueprint('auth', __name__, url_prefix='/api')
@@ -68,7 +68,7 @@ def password():
     if not verify_password(g.data.get('current_password', ''), account['password_hash']):
         raise s.Error('Текущий пароль указан неверно', 403)
     try:
-        encoded = hash_password(g.data.get('password'))
+        encoded = new_password_hash(g.data.get('password'))
     except ValueError as error:
         raise s.Error(str(error)) from error
     g.db.execute('UPDATE users SET password_hash=? WHERE id=?', (encoded, g.user['id']))

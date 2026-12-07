@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+import re
 from datetime import datetime, timezone, timedelta
 
 ITERATIONS = 600_000
@@ -12,6 +13,18 @@ def now():
 
 def future(hours=12):
     return (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
+def new_password_hash(password):
+    if not isinstance(password, str) or not all(
+        re.search(pattern, password) for pattern in (r'[A-Z]', r'[a-z]', r'[0-9]', r'[^\w\s]|_')
+    ):
+        raise ValueError('Пароль должен содержать прописную и строчную латинские буквы, цифру и специальный символ')
+    return hash_password(password)
+
+
+def demo_password():
+    return 'Aa1!' + secrets.token_urlsafe(24)
 
 
 def hash_password(password):

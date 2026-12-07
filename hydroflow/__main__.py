@@ -7,7 +7,7 @@ import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 from .db import migrate, transaction
-from .security import now, hash_password
+from .security import now, demo_password
 from .server import serve
 from . import services as s
 
@@ -72,7 +72,7 @@ def main():
                 parser.error('Демонстрационные данные добавляются только в БД без проектов')
             people=[]
             for role,name in [('PM','Елена Волкова'),('ANALYST','Алексей Морозов'),('DEV','Мария Соколова'),('QA','Иван Лебедев'),('VIEWER','Ольга Орлова')]:
-                password=secrets.token_urlsafe(15)
+                password=demo_password()
                 email=role.lower()+'@example.local'
                 uid=s.create_user(db,admin,dict(email=email,full_name=name,role=role,password=password))
                 people.append((uid,role))

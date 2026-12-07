@@ -17,7 +17,7 @@ def main():
         parser.error('Нужны два разных новых пути. Существующие файлы не изменяются.')
     database.parent.mkdir(parents=True, exist_ok=True)
     accounts.parent.mkdir(parents=True, exist_ok=True)
-    password = secrets.token_urlsafe(24)
+    password = 'Aa1!' + secrets.token_urlsafe(24)
     env = {**os.environ, 'DATABASE_URL':'sqlite:///' + str(database),
            'HYDROFLOW_ADMIN_PASSWORD':password, 'PYTHONIOENCODING':'utf-8'}
     root = Path(__file__).resolve().parents[1]
