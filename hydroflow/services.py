@@ -97,11 +97,21 @@ def account_name(data, role):
     return name
 
 
-def create_user(db, user, data):
-    allow(user['role'], ('ADMIN',))
+DEMO_EMAILS = {role.lower() + '@example.local' for role in ROLES}
+
+
+def account_email(data, *, demo=False):
     email = text(data, 'email', limit=120).lower()
-    if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
-        raise Error("Некорректный email")
+    if not re.fullmatch(r'[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}', email):
+        raise Error('Некорректный email')
+    if not email.endswith('.ru') and not (demo and email in DEMO_EMAILS):
+        raise Error('Введите адрес электронной почты с доменом .ru')
+    return email
+
+
+def create_user(db, user, data, *, demo=False):
+    allow(user['role'], ('ADMIN',))
+    email = account_email(data, demo=demo or user.get('bootstrap', False))
     if db.one('SELECT id FROM users WHERE email=?', (email,)):
         raise Error("Email уже зарегистрирован", 409)
     try:

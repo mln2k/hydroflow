@@ -74,7 +74,7 @@ def main():
             for role,name in [('PM','Елена Волкова'),('ANALYST','Алексей Морозов'),('DEV','Мария Соколова'),('QA','Иван Лебедев'),('VIEWER','Ольга Орлова')]:
                 password=demo_password()
                 email=role.lower()+'@example.local'
-                uid=s.create_user(db,admin,dict(email=email,full_name=name,role=role,password=password))
+                uid=s.create_user(db,admin,dict(email=email,full_name=name,role=role,password=password), demo=True)
                 people.append((uid,role))
                 print(f'{role}: {email}  пароль: {password}')
             today=date.today()
