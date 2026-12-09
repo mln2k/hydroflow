@@ -158,6 +158,9 @@ def migrate(url=None):
                 db.execute(statement)
             db.execute("INSERT INTO system_locks(name) VALUES ('administrators')")
             db.execute("INSERT INTO schema_migrations(version) VALUES (2)")
+        if not db.one("SELECT version FROM schema_migrations WHERE version=3"):
+            db.execute("ALTER TABLE project_members DROP COLUMN role")
+            db.execute("INSERT INTO schema_migrations(version) VALUES (3)")
 
 
 SCHEMA_V2 = [

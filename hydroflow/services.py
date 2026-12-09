@@ -79,10 +79,10 @@ def project_role(db, user, pid, write=False):
         raise Error("Проект не найден", 404)
     if user['role'] == 'ADMIN':
         return 'ADMIN'
-    member = db.one('SELECT role FROM project_members WHERE project_id=? AND user_id=?', (pid, user['id']))
+    member = db.one('SELECT id FROM project_members WHERE project_id=? AND user_id=?', (pid, user['id']))
     if not member:
         raise Error("Нет доступа к проекту", 403)
-    return member['role']
+    return user['role']
 
 
 def allow(role, roles):
@@ -153,7 +153,7 @@ def save_project(db, user, data, pid=None):
     else:
         values.update(manager_id=user['id'], created_at=now())
         pid = db.insert('projects', values)
-        db.insert('project_members', dict(project_id=pid, user_id=user['id'], role='PM'))
+        db.insert('project_members', dict(project_id=pid, user_id=user['id']))
     audit(db, user, pid, 'save', 'projects', pid)
     return pid
 
@@ -176,13 +176,8 @@ def membership(db, user, pid, data, remove=False):
             raise Error("Сначала снимите назначения задач этого участника", 409)
         db.execute('DELETE FROM project_members WHERE project_id=? AND user_id=?', (pid, uid))
     else:
-        role = choice(data, 'role', ROLES[1:])
-        if uid == manager and role != 'PM':
-            raise Error("Руководитель проекта должен сохранять роль PM")
-        if role == 'VIEWER' and db.one('SELECT a.id FROM task_assignments a JOIN tasks t ON t.id=a.task_id WHERE t.project_id=? AND a.user_id=?', (pid, uid)):
-            raise Error("Сначала снимите назначения задач этого участника", 409)
-        db.execute('''INSERT INTO project_members(project_id,user_id,role) VALUES (?,?,?)
-            ON CONFLICT(project_id,user_id) DO UPDATE SET role=excluded.role''', (pid,uid,role))
+        db.execute('''INSERT INTO project_members(project_id,user_id) VALUES (?,?)
+            ON CONFLICT(project_id,user_id) DO NOTHING''', (pid,uid))
     audit(db, user, pid, 'remove_member' if remove else 'set_member', 'users', uid)
 
 
@@ -307,7 +302,7 @@ def assign(db, user, pid, eid, data):
     for uid in ids:
         # Блокировка учётной записи согласует назначение с блокировкой пользователя.
         db.locked_one('SELECT id FROM users WHERE id=?', (uid,), shared=True)
-        if not db.one('SELECT m.id FROM project_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=? AND u.active=1 AND m.role<>?',(pid,uid,'VIEWER')):
+        if not db.one('SELECT m.id FROM project_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=? AND u.active=1 AND u.role<>?',(pid,uid,'VIEWER')):
             raise Error("Исполнитель должен быть активным участником проекта с правом редактирования")
     db.execute('DELETE FROM task_assignments WHERE task_id=?',(eid,))
     for uid in ids:
@@ -319,7 +314,7 @@ def project_detail(db, user, pid):
     role = project_role(db,user,pid)
     result = db.one('SELECT * FROM projects WHERE id=?',(pid,))
     result['my_role'] = role
-    result['members'] = db.all('''SELECT m.user_id,m.role,u.full_name,u.email,u.active FROM project_members m
+    result['members'] = db.all('''SELECT m.user_id,u.role,u.full_name,u.email,u.active FROM project_members m
         JOIN users u ON u.id=m.user_id WHERE m.project_id=? ORDER BY u.full_name''',(pid,))
     for entity in ENTITIES:
         fields = '*' if entity != 'documents' else 'id,project_id,title,doc_type,version,filename,created_by,updated_at'
