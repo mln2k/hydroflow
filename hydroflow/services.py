@@ -372,7 +372,7 @@ def manage_user(db, user, uid, data):
     account = db.locked_one('SELECT * FROM users WHERE id=?', (uid,))
     if not account:
         raise Error('Пользователь не найден', 404)
-    if set(data) - {'role', 'active'}:
+    if set(data) - {'role', 'active', 'full_name', 'email', 'password'}:
         raise Error('Недопустимые поля пользователя')
     values = {}
     if 'active' in data:
@@ -381,6 +381,17 @@ def manage_user(db, user, uid, data):
         values['active'] = int(data['active'])
     if 'role' in data:
         values['role'] = choice(data, 'role', ROLES)
+    if 'full_name' in data:
+        values['full_name'] = account_name(data, values.get('role', account['role']))
+    if 'email' in data:
+        values['email'] = account_email(data, demo=account['email'] in DEMO_EMAILS)
+        if db.one('SELECT id FROM users WHERE email=? AND id<>?', (values['email'],uid)):
+            raise Error('Email уже зарегистрирован', 409)
+    if 'password' in data:
+        try:
+            values['password_hash'] = new_password_hash(data['password'])
+        except ValueError as error:
+            raise Error(str(error)) from error
     if not values:
         raise Error('Нет изменений')
     if account['role'] == 'ADMIN' and account['active'] and (
@@ -391,7 +402,7 @@ def manage_user(db, user, uid, data):
             raise Error('Нельзя отключить последнего активного администратора', 409)
     update(db, 'users', uid, values)
     db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
-    audit(db, user, None, 'update', 'users', uid, json.dumps(values))
+    audit(db, user, None, 'update', 'users', uid, json.dumps(sorted(values)))
 
 
 def create_feedback(db, user, data):

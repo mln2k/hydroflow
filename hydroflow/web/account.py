@@ -12,7 +12,7 @@ def account():
     if request.method == 'PATCH':
         if set(g.data) != {'full_name'}:
             raise s.Error('В профиле можно изменить только имя', 403)
-        name = s.text(g.data, 'full_name', limit=150)
+        name = s.account_name(g.data, g.user['role'])
         s.update(g.db, 'users', g.user['id'], {'full_name': name})
         s.audit(g.db, g.user, None, 'profile', 'users', g.user['id'])
         return {'ok': True}
