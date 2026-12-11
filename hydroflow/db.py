@@ -161,6 +161,9 @@ def migrate(url=None):
         if not db.one("SELECT version FROM schema_migrations WHERE version=3"):
             db.execute("ALTER TABLE project_members DROP COLUMN role")
             db.execute("INSERT INTO schema_migrations(version) VALUES (3)")
+        if not db.one("SELECT version FROM schema_migrations WHERE version=4"):
+            db.execute("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}' ")
+            db.execute("INSERT INTO schema_migrations(version) VALUES (4)")
 
 
 SCHEMA_V2 = [

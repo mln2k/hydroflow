@@ -11,7 +11,10 @@ bp = Blueprint('admin', __name__, url_prefix='/api')
 def users():
     if request.method in ('GET', 'HEAD'):
         s.allow(g.user['role'], ('ADMIN', 'PM'))
-        return g.db.all('SELECT id,email,full_name,role,active FROM users ORDER BY full_name')
+        rows = g.db.all('SELECT id,email,full_name,role,active,permissions FROM users ORDER BY full_name')
+        for row in rows:
+            row['permissions'] = s.overrides(row) if g.user['role'] == 'ADMIN' else {}
+        return rows
     return {'id': s.create_user(g.db, g.user, g.data)}, 201
 
 

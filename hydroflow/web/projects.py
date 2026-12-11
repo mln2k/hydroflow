@@ -36,7 +36,7 @@ def details(pid):
 @api_view()
 def candidates(pid):
     _, role = project(pid)
-    s.allow(role, ('ADMIN', 'PM'))
+    s.require(g.user, 'members')
     return g.db.all('SELECT id,email,full_name,active FROM users WHERE active=1 ORDER BY full_name')
 
 

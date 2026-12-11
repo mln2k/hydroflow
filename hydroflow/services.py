@@ -85,6 +85,35 @@ def project_role(db, user, pid, write=False):
     return user['role']
 
 
+PERMISSIONS = {
+    'projects': ('ADMIN', 'PM'),
+    'members': ('ADMIN', 'PM'),
+    'requirements': ('ADMIN', 'PM', 'ANALYST'),
+    'approve': ('ADMIN', 'PM'),
+    'tasks': ('ADMIN', 'PM', 'ANALYST'),
+    'task_status': ('ADMIN', 'PM', 'ANALYST', 'DEV', 'QA'),
+    'task_create': ('ADMIN', 'PM', 'ANALYST', 'DEV', 'QA'),
+    'assignments': ('ADMIN', 'PM'),
+    'documents': ('ADMIN', 'PM', 'ANALYST', 'DEV'),
+    'stages': ('ADMIN', 'PM'),
+    'comments': ROLES[:-1],
+}
+
+
+def overrides(user):
+    return json.loads(user.get('permissions') or '{}')
+
+
+def permitted(user, permission):
+    role = user['role']
+    return role == 'ADMIN' or overrides(user).get(permission, role in PERMISSIONS[permission])
+
+
+def require(user, permission):
+    if not permitted(user, permission):
+        raise Error('Недостаточно прав для этого действия', 403)
+
+
 def allow(role, roles):
     if role not in roles:
         raise Error("Недостаточно прав для этого действия", 403)
@@ -137,11 +166,12 @@ def list_projects(db, user):
 
 def save_project(db, user, data, pid=None):
     if pid:
-        allow(project_role(db, user, pid, write=True), ('ADMIN', 'PM'))
+        project_role(db, user, pid, write=True)
+        require(user, 'projects')
         old = db.one('SELECT * FROM projects WHERE id=?', (pid,))
         data = {**old, **data}
     else:
-        allow(user['role'], ('ADMIN', 'PM'))
+        require(user, 'projects')
     values = dict(name=text(data, 'name'), description=optional(data, 'description'),
                   customer=optional(data, 'customer', limit=150),
                   status=choice(data, 'status', ('planned','active','closed'), 'planned'))
@@ -163,7 +193,8 @@ def update(db, table, eid, values):
 
 
 def membership(db, user, pid, data, remove=False):
-    allow(project_role(db, user, pid, write=True), ('ADMIN','PM'))
+    project_role(db, user, pid, write=True)
+    require(user, 'members')
     uid = number(data.get('user_id'))
     account = db.locked_one('SELECT id,active FROM users WHERE id=?', (uid,), shared=True)
     if not account or (not remove and not account['active']):
@@ -201,29 +232,29 @@ def snapshot(db, user, entity, eid, row, reason=''):
 
 def save_entity(db, user, pid, entity, data, eid=None):
     role = project_role(db, user, pid, write=True)
-    allowed = {'requirements':('ADMIN','PM','ANALYST'), 'tasks':('ADMIN','PM','ANALYST','DEV','QA'),
-               'documents':('ADMIN','PM','ANALYST','DEV'), 'stages':('ADMIN','PM')}
-    if entity not in allowed:
+    if entity not in ENTITIES:
         raise Error("Раздел не найден", 404)
-    allow(role, allowed[entity])
     old = get_entity(db, entity, eid, pid) if eid else None
     incoming = data
     data = {**(old or {}), **data}
-    if entity == 'tasks' and role in ('DEV','QA'):
+    if entity != 'tasks':
+        require(user, entity)
+    elif not permitted(user, 'tasks'):
+        require(user, 'task_status' if old else 'task_create')
         if old:
-            if not db.one('SELECT id FROM task_assignments WHERE task_id=? AND user_id=?', (eid,user['id'])):
-                raise Error("Изменять можно только назначенные вам задачи", 403)
-            if set(incoming) - {'status'}:
-                raise Error("Исполнитель может менять только статус задачи", 403)
-        elif data.get('type') != ('dev' if role == 'DEV' else 'test'):
+            if set(incoming) != {'status'} or not db.one(
+                'SELECT id FROM task_assignments WHERE task_id=? AND user_id=?', (eid,user['id'])
+            ):
+                raise Error("Можно менять только статус назначенной вам задачи", 403)
+        elif role in ('DEV', 'QA') and data.get('type') != ('dev' if role == 'DEV' else 'test'):
             raise Error("Вы можете создавать задачи своего направления", 403)
     if entity == 'requirements':
         values = dict(code=text(data,'code',limit=30), title=text(data,'title'), description=text(data,'description',limit=20000),
                       priority=choice(data,'priority',PRIORITIES,'medium'),
                       status=choice(data,'status',('draft','review','approved','rejected'),'draft'))
         if values['status'] in ('approved','rejected') and (not old or old['status'] != values['status']):
-            allow(role, ('ADMIN','PM'))
-        if old and role == 'ANALYST' and old['status'] in ('approved','rejected'):
+            require(user, 'approve')
+        if old and not permitted(user, 'approve') and old['status'] in ('approved','rejected'):
             values['status'] = 'draft'
         duplicate = db.one('SELECT id FROM requirements WHERE project_id=? AND code=?', (pid,values['code']))
         if duplicate and duplicate['id'] != eid:
@@ -286,14 +317,15 @@ def save_entity(db, user, pid, entity, data, eid=None):
         eid = db.insert(entity, values)
     if entity in ('requirements','documents'):
         snapshot(db, user, entity, eid, get_entity(db,entity,eid,pid), optional(incoming,'reason',limit=2000))
-    if entity == 'tasks' and not old and role in ('DEV','QA'):
+    if entity == 'tasks' and not old and not permitted(user, 'tasks') and permitted(user, 'task_status'):
         db.insert('task_assignments', dict(task_id=eid,user_id=user['id'],assigned_by=user['id'],assigned_at=now()))
     audit(db,user,pid,'update' if old else 'create',entity,eid)
     return eid
 
 
 def assign(db, user, pid, eid, data):
-    allow(project_role(db,user,pid,write=True),('ADMIN','PM'))
+    project_role(db, user, pid, write=True)
+    require(user, 'assignments')
     get_entity(db,'tasks',eid,pid)
     ids = data.get('user_ids')
     if not isinstance(ids,list) or len(ids)>50:
@@ -302,7 +334,8 @@ def assign(db, user, pid, eid, data):
     for uid in ids:
         # Блокировка учётной записи согласует назначение с блокировкой пользователя.
         db.locked_one('SELECT id FROM users WHERE id=?', (uid,), shared=True)
-        if not db.one('SELECT m.id FROM project_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=? AND u.active=1 AND u.role<>?',(pid,uid,'VIEWER')):
+        member = db.one('SELECT u.* FROM project_members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=? AND u.active=1',(pid,uid))
+        if not member or not permitted(member, 'task_status'):
             raise Error("Исполнитель должен быть активным участником проекта с правом редактирования")
     db.execute('DELETE FROM task_assignments WHERE task_id=?',(eid,))
     for uid in ids:
@@ -314,6 +347,7 @@ def project_detail(db, user, pid):
     role = project_role(db,user,pid)
     result = db.one('SELECT * FROM projects WHERE id=?',(pid,))
     result['my_role'] = role
+    result['permissions'] = {key: permitted(user, key) for key in PERMISSIONS}
     result['members'] = db.all('''SELECT m.user_id,u.role,u.full_name,u.email,u.active FROM project_members m
         JOIN users u ON u.id=m.user_id WHERE m.project_id=? ORDER BY u.full_name''',(pid,))
     for entity in ENTITIES:
@@ -332,7 +366,7 @@ def project_detail(db, user, pid):
 
 def comment(db,user,pid,data):
     role = project_role(db,user,pid,write=True)
-    allow(role,ROLES[:-1])
+    require(user, 'comments')
     entity = choice(data,'entity_type',('requirements','tasks','documents'))
     eid = number(data.get('entity_id'))
     get_entity(db,entity,eid,pid)
@@ -372,7 +406,7 @@ def manage_user(db, user, uid, data):
     account = db.locked_one('SELECT * FROM users WHERE id=?', (uid,))
     if not account:
         raise Error('Пользователь не найден', 404)
-    if set(data) - {'role', 'active', 'full_name', 'email', 'password'}:
+    if set(data) - {'role', 'active', 'full_name', 'email', 'password', 'permissions'}:
         raise Error('Недопустимые поля пользователя')
     values = {}
     if 'active' in data:
@@ -387,6 +421,11 @@ def manage_user(db, user, uid, data):
         values['email'] = account_email(data, demo=account['email'] in DEMO_EMAILS)
         if db.one('SELECT id FROM users WHERE email=? AND id<>?', (values['email'],uid)):
             raise Error('Email уже зарегистрирован', 409)
+    if 'permissions' in data:
+        rules = data['permissions']
+        if not isinstance(rules, dict) or set(rules) - set(PERMISSIONS) or any(type(v) is not bool for v in rules.values()):
+            raise Error('Укажите допустимые разрешения')
+        values['permissions'] = json.dumps(rules, sort_keys=True)
     if 'password' in data:
         try:
             values['password_hash'] = new_password_hash(data['password'])

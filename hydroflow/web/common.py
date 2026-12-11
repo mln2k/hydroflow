@@ -10,7 +10,7 @@ from ..security import now, token_hash
 
 def current_user(db):
     token = request.cookies.get('hf_session', '')
-    user = db.one('''SELECT u.id,u.email,u.full_name,u.role,u.active,se.csrf,se.token_hash
+    user = db.one('''SELECT u.id,u.email,u.full_name,u.role,u.active,u.permissions,se.csrf,se.token_hash
         FROM sessions se JOIN users u ON u.id=se.user_id
         WHERE se.token_hash=? AND se.expires_at>? AND u.active=1''',
         (token_hash(token), now()))
@@ -71,4 +71,5 @@ def session_cookie(response, token='', clear=False):
 
 
 def public_user(user):
-    return {key: user[key] for key in ('id', 'email', 'full_name', 'role')}
+    return {**{key: user[key] for key in ('id', 'email', 'full_name', 'role')},
+            'permissions': {key: s.permitted(user, key) for key in s.PERMISSIONS}}
