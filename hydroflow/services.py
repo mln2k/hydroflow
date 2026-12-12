@@ -293,6 +293,9 @@ def save_entity(db, user, pid, entity, data, eid=None):
     else:
         values = dict(title=text(data,'title'), status=choice(data,'status',('planned','active','done'),'planned'))
         values.update(dates(data,'start_date','end_date',True))
+    reason = optional(incoming, 'reason', limit=2000) if entity == 'requirements' else ''
+    if entity == 'requirements' and old and values['status'] != old['status'] and not reason.strip():
+        raise Error('Укажите комментарий к изменению статуса')
     if entity != 'stages':
         values['updated_at'] = now()
     if entity in ('requirements','documents'):
@@ -316,7 +319,7 @@ def save_entity(db, user, pid, entity, data, eid=None):
             values['created_by'] = user['id']
         eid = db.insert(entity, values)
     if entity in ('requirements','documents'):
-        snapshot(db, user, entity, eid, get_entity(db,entity,eid,pid), optional(incoming,'reason',limit=2000))
+        snapshot(db, user, entity, eid, get_entity(db,entity,eid,pid), reason)
     if entity == 'tasks' and not old and not permitted(user, 'tasks') and permitted(user, 'task_status'):
         db.insert('task_assignments', dict(task_id=eid,user_id=user['id'],assigned_by=user['id'],assigned_at=now()))
     audit(db,user,pid,'update' if old else 'create',entity,eid)
