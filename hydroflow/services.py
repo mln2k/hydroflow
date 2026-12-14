@@ -322,6 +322,8 @@ def save_entity(db, user, pid, entity, data, eid=None):
         snapshot(db, user, entity, eid, get_entity(db,entity,eid,pid), reason)
     if entity == 'tasks' and not old and not permitted(user, 'tasks') and permitted(user, 'task_status'):
         db.insert('task_assignments', dict(task_id=eid,user_id=user['id'],assigned_by=user['id'],assigned_at=now()))
+    if entity == 'tasks' and not old and 'user_ids' in incoming:
+        assign(db, user, pid, eid, incoming)
     audit(db,user,pid,'update' if old else 'create',entity,eid)
     return eid
 
@@ -351,8 +353,11 @@ def project_detail(db, user, pid):
     result = db.one('SELECT * FROM projects WHERE id=?',(pid,))
     result['my_role'] = role
     result['permissions'] = {key: permitted(user, key) for key in PERMISSIONS}
-    result['members'] = db.all('''SELECT m.user_id,u.role,u.full_name,u.email,u.active FROM project_members m
+    result['members'] = db.all('''SELECT m.user_id,u.role,u.full_name,u.email,u.active,u.permissions FROM project_members m
         JOIN users u ON u.id=m.user_id WHERE m.project_id=? ORDER BY u.full_name''',(pid,))
+    for member in result['members']:
+        member['can_take_tasks'] = permitted(member, 'task_status')
+        del member['permissions']
     for entity in ENTITIES:
         fields = '*' if entity != 'documents' else 'id,project_id,title,doc_type,version,filename,created_by,updated_at'
         result[entity] = db.all(f'SELECT {fields} FROM {entity} WHERE project_id=? ORDER BY id',(pid,))
