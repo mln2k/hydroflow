@@ -71,12 +71,15 @@ def audit(db, user, project, action, entity, entity_id, detail=''):
                                entity_type=entity, entity_id=entity_id, detail=detail, created_at=now()))
 
 
-def project_role(db, user, pid, write=False):
+def project_role(db, user, pid, write=False, *, allow_archived=False):
     # Общая блокировка проекта сериализует проверки связей и запись в PostgreSQL.
     # SQLite уже сериализует транзакции через BEGIN IMMEDIATE.
     read = db.locked_one if write else db.one
-    if not read('SELECT id FROM projects WHERE id=?', (pid,)):
+    project = read('SELECT id,archived_at FROM projects WHERE id=?', (pid,))
+    if not project:
         raise Error("Проект не найден", 404)
+    if write and project['archived_at'] and not allow_archived:
+        raise Error("Восстановите проект из архива, чтобы изменить его", 409)
     if user['role'] == 'ADMIN':
         return 'ADMIN'
     member = db.one('SELECT id FROM project_members WHERE project_id=? AND user_id=?', (pid, user['id']))
@@ -162,6 +165,17 @@ def list_projects(db, user):
     if user['role'] == 'ADMIN':
         return db.all(sql + ' ORDER BY p.id DESC')
     return db.all(sql + ' WHERE p.id IN (SELECT project_id FROM project_members WHERE user_id=?) ORDER BY p.id DESC', (user['id'],))
+
+
+def archive_project(db, user, pid, archived):
+    project_role(db, user, pid, write=True, allow_archived=True)
+    require(user, 'projects')
+    if type(archived) is not bool:
+        raise Error('Укажите, нужно ли архивировать проект')
+    state = db.one('SELECT archived_at FROM projects WHERE id=?', (pid,))
+    if bool(state['archived_at']) != archived:
+        update(db, 'projects', pid, {'archived_at': now() if archived else None})
+        audit(db, user, pid, 'archive' if archived else 'restore', 'projects', pid)
 
 
 def save_project(db, user, data, pid=None):

@@ -164,6 +164,9 @@ def migrate(url=None):
         if not db.one("SELECT version FROM schema_migrations WHERE version=4"):
             db.execute("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}' ")
             db.execute("INSERT INTO schema_migrations(version) VALUES (4)")
+        if not db.one("SELECT version FROM schema_migrations WHERE version=5"):
+            db.execute("ALTER TABLE projects ADD COLUMN archived_at TEXT")
+            db.execute("INSERT INTO schema_migrations(version) VALUES (5)")
 
 
 SCHEMA_V2 = [

@@ -32,3 +32,5 @@ a.brand{display:inline-block;text-decoration:none}
 .project-menu{padding-left:12px;color:#cbdcf8}.project-menu summary{cursor:pointer;padding:8px}.project-menu-item{padding-left:8px}.project-menu-item a:not(:first-child){padding-left:22px}
 
 @media(prefers-reduced-motion:no-preference){.content{animation:appear .16s ease-out}.sidebar a,.tabs button{transition:background-color .15s,color .15s}@keyframes appear{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
+
+.archive-list{margin-top:24px}.archive-row,.project-lifecycle{display:flex;align-items:center;gap:12px;padding:8px 0;flex-wrap:wrap}

@@ -32,6 +32,13 @@ def details(pid):
     return {'id': s.save_project(g.db, g.user, g.data, pid)}
 
 
+@bp.patch('/<pid>/archive')
+@api_view()
+def archive(pid):
+    s.archive_project(g.db, g.user, s.number(pid), g.data.get('archived'))
+    return {'ok': True}
+
+
 @bp.get('/<pid>/member-candidates')
 @api_view()
 def candidates(pid):
