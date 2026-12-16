@@ -178,6 +178,18 @@ def archive_project(db, user, pid, archived):
         audit(db, user, pid, 'archive' if archived else 'restore', 'projects', pid)
 
 
+def delete_project(db, user, pid):
+    allow(user['role'], ('ADMIN',))
+    project_role(db, user, pid, write=True, allow_archived=True)
+    project = db.one('SELECT name,archived_at FROM projects WHERE id=?', (pid,))
+    if not project['archived_at']:
+        raise Error('Сначала перенесите проект в архив', 409)
+    # Сначала отвязываем задачи от этапов и требований. Их FK не имеют каскада.
+    db.execute('DELETE FROM tasks WHERE project_id=?', (pid,))
+    db.execute('DELETE FROM projects WHERE id=?', (pid,))
+    audit(db, user, None, 'delete', 'projects', pid, project['name'])
+
+
 def save_project(db, user, data, pid=None):
     if pid:
         project_role(db, user, pid, write=True)

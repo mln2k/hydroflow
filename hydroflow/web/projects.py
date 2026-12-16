@@ -32,6 +32,13 @@ def details(pid):
     return {'id': s.save_project(g.db, g.user, g.data, pid)}
 
 
+@bp.delete('/<pid>')
+@api_view()
+def remove_project(pid):
+    s.delete_project(g.db, g.user, s.number(pid))
+    return {'ok': True}
+
+
 @bp.patch('/<pid>/archive')
 @api_view()
 def archive(pid):
