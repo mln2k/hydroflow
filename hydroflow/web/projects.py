@@ -62,6 +62,12 @@ def members(pid):
     return {'ok': True}
 
 
+@bp.post('/<pid>/import')
+@api_view()
+def import_records(pid):
+    return {'ids': s.import_entities(g.db, g.user, s.number(pid), g.data)}, 201
+
+
 @bp.post('/<pid>/comments')
 @api_view()
 def comments(pid):

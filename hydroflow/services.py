@@ -238,6 +238,49 @@ def membership(db, user, pid, data, remove=False):
     audit(db, user, pid, 'remove_member' if remove else 'set_member', 'users', uid)
 
 
+COPY_FIELDS = {
+    'requirements': ('code', 'title', 'description', 'priority'),
+    'stages': ('title', 'start_date', 'end_date'),
+    'tasks': ('title', 'description', 'priority', 'type', 'planned_start', 'planned_end'),
+    'documents': ('title', 'doc_type', 'content', 'filename', 'file_base64'),
+}
+
+
+def insert_copy(db, user, pid, entity, record, *, shift=timedelta(), links=None):
+    data = {field: record[field] for field in COPY_FIELDS[entity]}
+    for field in ('start_date', 'end_date', 'planned_start', 'planned_end'):
+        if data.get(field):
+            try:
+                data[field] = (date.fromisoformat(data[field]) + shift).isoformat()
+            except (ValueError, OverflowError):
+                raise Error('Даты копии выходят за допустимый диапазон') from None
+    if links is not None and entity == 'tasks':
+        data.update(requirement_id=links['requirements'].get(record['requirement_id']),
+                    stage_id=links['stages'].get(record['stage_id']))
+    if entity == 'requirements':
+        original = data['code']
+        suffix = 2
+        while db.one('SELECT id FROM requirements WHERE project_id=? AND code=?', (pid,data['code'])):
+            tail = f'-{suffix}'
+            data['code'] = original[:30-len(tail)] + tail
+            suffix += 1
+    return save_entity(db, user, pid, entity, data)
+
+
+def import_entities(db, user, target, data):
+    source = number(data.get('source_project_id'))
+    if source == target:
+        raise Error('Выберите другой проект')
+    project_role(db, user, source)
+    project_role(db, user, target, write=True)
+    entity = choice(data, 'entity', ENTITIES)
+    ids = data.get('ids')
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 100:
+        raise Error('Выберите от 1 до 100 записей')
+    return [insert_copy(db, user, target, entity, get_entity(db, entity, eid, source))
+            for eid in dict.fromkeys(number(value) for value in ids)]
+
+
 def get_entity(db, entity, eid, pid):
     if entity not in ENTITIES:
         raise Error("Раздел не найден", 404)
