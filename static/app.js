@@ -30,7 +30,11 @@ function formModal(title,body,onSubmit){
     form.dataset.busy='true';form.setAttribute('aria-busy','true');
     const buttons=[...$('#modal').querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
     let saved=false;
-    try{await onSubmit(Object.fromEntries(new FormData(form)),form);saved=true;$('#modal').close();}
+    try{
+      const next=await onSubmit(Object.fromEntries(new FormData(form)),form);
+      if(typeof next==='function'){next();return;}
+      saved=true;$('#modal').close();
+    }
     catch(error){$('.error',form).textContent=error.message;}
     finally{delete form.dataset.busy;form.removeAttribute('aria-busy');buttons.forEach(b=>b.disabled=false);}
     if(saved){try{await refresh();toast('Изменения сохранены');}catch(error){toast('Изменения сохранены. Не удалось обновить список: '+error.message);}}

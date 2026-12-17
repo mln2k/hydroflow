@@ -254,6 +254,8 @@ def insert_copy(db, user, pid, entity, record, *, shift=timedelta(), links=None)
                 data[field] = (date.fromisoformat(data[field]) + shift).isoformat()
             except (ValueError, OverflowError):
                 raise Error('Даты копии выходят за допустимый диапазон') from None
+    if entity == 'tasks' and not permitted(user, 'tasks') and user['role'] in ('DEV', 'QA'):
+        require(user, 'task_create')
     if links is not None and entity == 'tasks':
         data.update(requirement_id=links['requirements'].get(record['requirement_id']),
                     stage_id=links['stages'].get(record['stage_id']))
