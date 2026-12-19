@@ -269,6 +269,29 @@ def insert_copy(db, user, pid, entity, record, *, shift=timedelta(), links=None)
     return save_entity(db, user, pid, entity, data)
 
 
+def copy_project(db, user, source, data):
+    require(user, 'projects')
+    project_role(db, user, source, write=True, allow_archived=True)
+    original = db.one('SELECT * FROM projects WHERE id=?', (source,))
+    team = data.get('user_ids', [])
+    if not isinstance(team, list) or len(team) > 100:
+        raise Error('Выберите до 100 участников')
+    team = sorted(set(number(uid) for uid in team) - {user['id']})
+    pid = save_project(db, user, {**data, 'status': 'planned',
+                   'description': original['description'], 'customer': original['customer']})
+    for uid in team:
+        membership(db, user, pid, {'user_id': uid})
+    start = db.one('SELECT start_date FROM projects WHERE id=?', (pid,))['start_date']
+    shift = date.fromisoformat(start) - date.fromisoformat(original['start_date'])
+    links = {entity: {} for entity in COPY_FIELDS}
+    for entity in ('requirements', 'stages', 'documents', 'tasks'):
+        for record in db.all(f'SELECT * FROM {entity} WHERE project_id=? ORDER BY id', (source,)):
+            eid = insert_copy(db, user, pid, entity, record, shift=shift, links=links)
+            links[entity][record['id']] = eid
+    audit(db, user, pid, 'copy', 'projects', pid, str(source))
+    return pid
+
+
 def import_entities(db, user, target, data):
     source = number(data.get('source_project_id'))
     if source == target:

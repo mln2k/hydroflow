@@ -62,6 +62,20 @@ def members(pid):
     return {'ok': True}
 
 
+@bp.get('/copy-candidates')
+@api_view()
+def copy_candidates():
+    s.require(g.user, 'projects')
+    return g.db.all('SELECT id,full_name,email FROM users WHERE active=1 AND id<>? ORDER BY full_name',
+                    (g.user['id'],))
+
+
+@bp.post('/<pid>/copy')
+@api_view()
+def copy(pid):
+    return {'id': s.copy_project(g.db, g.user, s.number(pid), g.data)}, 201
+
+
 @bp.post('/<pid>/import')
 @api_view()
 def import_records(pid):
