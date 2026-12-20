@@ -4,6 +4,7 @@ import io
 import json
 from flask import Blueprint, Response, g, request
 from .. import services as s
+from ..workbook import project_xlsx
 from .common import api_view
 
 bp = Blueprint('projects', __name__, url_prefix='/api/projects')
@@ -91,10 +92,15 @@ def comments(pid):
 
 @bp.get('/<pid>/report')
 @bp.get('/<pid>/report.csv')
+@bp.get('/<pid>/report.xlsx')
 @api_view()
 def report(pid):
     pid, _ = project(pid)
     result = s.report(g.db, g.user, pid)
+    if request.path.endswith('.xlsx'):
+        return Response(project_xlsx(result),
+                        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        headers={'Content-Disposition': 'attachment; filename="report.xlsx"'})
     if not request.path.endswith('.csv'):
         return result
     output = io.StringIO()
