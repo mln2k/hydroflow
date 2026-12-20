@@ -111,7 +111,7 @@ class ApplicationTests(Fixture):
     def test_approved_requirement_edit_requires_new_review(self):
         with transaction(self.url) as db:
             rid=self.create_req(db,status='approved')
-            s.save_entity(db,self.users['ANALYST'],self.pid,'requirements',dict(version=1,title='Уточнение'),rid)
+            s.save_entity(db,self.users['ANALYST'],self.pid,'requirements',dict(version=1,reason="Уточнение",title='Уточнение'),rid)
             self.assertEqual(s.get_entity(db,'requirements',rid,self.pid)['status'],'draft')
 
     def test_duplicate_requirement_code(self):

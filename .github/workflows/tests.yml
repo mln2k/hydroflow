@@ -60,13 +60,13 @@ jobs:
           node tests/browser_pages.cjs
           HF_BROWSER=firefox node tests/browser_pages.cjs
         env:
-          HYDROFLOW_ADMIN_PASSWORD: CI-only-password-2468
-          HF_TEST_PASSWORD: CI-only-password-2468
+          HYDROFLOW_ADMIN_PASSWORD: CI-only-password-2468!
+          HF_TEST_PASSWORD: CI-only-password-2468!
   docker:
     runs-on: ubuntu-latest
     env:
       POSTGRES_PASSWORD: CIOnlyDatabasePassword2468
-      HYDROFLOW_ADMIN_PASSWORD: CI-only-password-2468
+      HYDROFLOW_ADMIN_PASSWORD: CI-only-password-2468!
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - run: docker compose config --quiet

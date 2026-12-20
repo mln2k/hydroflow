@@ -39,7 +39,7 @@ class OperationsTests(unittest.TestCase):
         self.root=Path(self.temp.name)
         self.source=self.root/'source.db'
         self.env={**os.environ,'DATABASE_URL':'sqlite:///'+str(self.source),
-                  'HYDROFLOW_ADMIN_PASSWORD':'Operations-test-only-2468','PYTHONIOENCODING':'utf-8'}
+                  'HYDROFLOW_ADMIN_PASSWORD':'Operations-test-only-2468!','PYTHONIOENCODING':'utf-8'}
 
     def cli(self,*args,success=True):
         result=subprocess.run([sys.executable,'-m','hydroflow',*args],env=self.env,

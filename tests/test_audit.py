@@ -69,25 +69,21 @@ class AccessTests(base.HTTPFixture):
         self.assertEqual(self.request('/projects/'+str(2**100))[0],400)
         self.assertEqual(self.request(f'/projects/{self.pid}/tasks','POST',dict(title='Huge ID',requirement_id=2**100))[0],400)
 
-    def test_project_pm_can_select_members_without_system_pm_privilege(self):
+    def test_member_roles_follow_system_roles(self):
+        uid = self.users['DEV']['id']
         with transaction(self.url) as db:
-            s.membership(db,self.admin,self.pid,dict(user_id=self.users['DEV']['id'],role='PM'))
+            s.membership(db,self.admin,self.pid,dict(user_id=uid,role='PM'))
         self.login('DEV')
         self.assertEqual(self.request('/users')[0],403)
+        self.assertEqual(self.request(f'/projects/{self.pid}/member-candidates')[0],403)
+        self.login()
+        self.assertEqual(self.request(f'/users/{uid}','PATCH',dict(role='PM'))[0],200)
+        self.login('DEV')
         status,users,_=self.request(f'/projects/{self.pid}/member-candidates')
         self.assertEqual(status,200)
         self.assertIn(self.users['QA']['id'],[u['id'] for u in users])
         self.assertFalse(any('password_hash' in u for u in users))
-        self.assertEqual(self.request(f'/projects/{self.pid}/members','POST',dict(user_id=self.users['QA']['id'],role='DEV'))[0],200)
-
-    def test_assigned_member_cannot_be_demoted_to_viewer(self):
-        with transaction(self.url) as db:
-            tid=self.create_task(db)
-            s.assign(db,self.admin,self.pid,tid,dict(user_ids=[self.users['DEV']['id']]))
-        self.login('PM')
-        self.assertEqual(self.request(f'/projects/{self.pid}/members','POST',dict(user_id=self.users['DEV']['id'],role='VIEWER'))[0],409)
-        with transaction(self.url) as db:
-            self.assertEqual(s.project_role(db,self.users['DEV'],self.pid),'DEV')
+        self.assertEqual(self.request(f'/projects/{self.pid}')[1]['my_role'],'PM')
 
     def test_inactive_member_removal_after_unassignment(self):
         with transaction(self.url) as db:
@@ -154,12 +150,12 @@ class AccessTests(base.HTTPFixture):
         self.login('PM')
         for version in (True,1.0,'1'):
             self.assertEqual(self.request(path,'PATCH',dict(status='approved',version=version))[0],400)
-        self.assertEqual(self.request(path,'PATCH',dict(status='approved',version=1))[0],200)
+        self.assertEqual(self.request(path,'PATCH',dict(status='approved',version=1,reason='Approved'))[0],200)
         self.login('ANALYST')
-        self.assertEqual(self.request(path,'PATCH',dict(title='Changed',version=2))[0],200)
+        self.assertEqual(self.request(path,'PATCH',dict(title='Changed',version=2,reason='Needs review'))[0],200)
         self.assertEqual(self.request(path)[1]['status'],'draft')
         self.login('PM')
-        self.assertEqual(self.request(path,'PATCH',dict(status='approved',version=3))[0],200)
+        self.assertEqual(self.request(path,'PATCH',dict(status='approved',version=3,reason='Approved again'))[0],200)
         self.assertEqual(len(self.request(path+'/versions')[1]),4)
 
     def test_delete_links_comments_versions_and_assignments(self):
@@ -183,7 +179,7 @@ class AccessTests(base.HTTPFixture):
     def test_password_change_revokes_all_sessions_and_old_password(self):
         self.login('DEV'); old_cookie=self.cookie
         self.login('DEV')
-        self.assertEqual(self.request('/password','POST',dict(current_password=base.PASSWORD,password='New-test-password-2468'))[0],200)
+        self.assertEqual(self.request('/password','POST',dict(current_password=base.PASSWORD,password='New-test-password-2468!'))[0],200)
         self.assertEqual(self.request('/me')[0],401)
         self.cookie=old_cookie
         self.assertEqual(self.request('/me')[0],401)

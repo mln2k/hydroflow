@@ -10,7 +10,7 @@ const {randomUUID}=require('node:crypto');
   try{
     const base=process.env.HF_TEST_URL||'http://127.0.0.1:8000';
     const suffix=randomUUID();
-    const password='Audit-only-'+randomUUID();
+    const password='Audit!1-'+randomUUID();
     const payload='<img data-audit="xss" src=x onerror="window.auditXss=1">';
     const errors=[];
     const contexts=[];
@@ -19,7 +19,7 @@ const {randomUUID}=require('node:crypto');
       const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
       await page.goto(base);
       await page.getByLabel('Электронная почта').fill(email);
-      await page.getByLabel('Пароль',{exact:true}).fill(pass);
+      await page.getByLabel('Пароль *',{exact:true}).fill(pass);
       await page.getByRole('button',{name:'Войти',exact:true}).click();
       await expect(page.getByRole('heading',{name:'Проекты',exact:true})).toBeVisible();
       const me=await (await context.request.get(base+'/api/me')).json();
@@ -36,10 +36,10 @@ const {randomUUID}=require('node:crypto');
     const root='/projects/'+pid;
     const users={};
     for(const role of ['PM','ANALYST','DEV','QA','VIEWER']){
-      const email=role.toLowerCase()+'-'+suffix+'@example.local';
-      const {id}=await admin.api('/users','POST',{email,full_name:role+' '+suffix,role:role==='PM'?'DEV':role,password},201);
+      const email=role.toLowerCase()+'-'+suffix+'@example.ru';
+      const {id}=await admin.api('/users','POST',{email,full_name:'Тестовый Пользователь',role,password},201);
       users[role]={id,email};
-      await admin.api(root+'/members','POST',{user_id:id,role});
+      if(role!=='VIEWER')await admin.api(root+'/members','POST',{user_id:id});
     }
     const {id:rid}=await admin.api(root+'/requirements','POST',{code:'AUDIT',title:'Requirement '+payload,description:payload},201);
     const {id:tid}=await admin.api(root+'/tasks','POST',{title:'Task '+payload,requirement_id:rid},201);
@@ -60,7 +60,7 @@ const {randomUUID}=require('node:crypto');
     await openProject(admin.page);
     // Этап, связь задачи и поиск через интерфейс.
     await tab(admin.page,'Этапы');await tab(admin.page,'+ Этап');
-    await admin.page.getByLabel('Название',{exact:true}).fill('Audit stage');
+    await admin.page.getByLabel('Название').fill('Audit stage');
     await admin.page.getByLabel('Начало',{exact:true}).fill('2026-02-01');
     await admin.page.getByLabel('Окончание',{exact:true}).fill('2026-01-01');
     await tab(admin.page,'Сохранить');await expect(admin.page.locator('#editor .error')).toContainText('раньше');
@@ -87,10 +87,10 @@ const {randomUUID}=require('node:crypto');
     await admin.page.emulateMedia({media:'screen'});
     // Две открытые формы: проигравшая правка не закрывается и не теряет текст.
     await tab(admin.page,'Документы');
-    await tab(admin.page,'Document '+payload);await tab(admin.page,'Редактировать');
+    await tab(admin.page,'Карточка');await tab(admin.page,'Редактировать');
     const second=await admin.context.newPage();second.on('pageerror',e=>errors.push(e.message));
     await second.goto(base);await openProject(second);await tab(second,'Документы');
-    await tab(second,'Document '+payload);await tab(second,'Редактировать');
+    await tab(second,'Карточка');await tab(second,'Редактировать');
     await second.getByLabel('Содержимое / описание').fill('Unsaved text');
     await admin.page.getByLabel('Содержимое / описание').fill('Winning text');
     await tab(admin.page,'Сохранить');await expect(admin.page.locator('#modal')).not.toBeVisible();
@@ -98,7 +98,7 @@ const {randomUUID}=require('node:crypto');
     await expect(second.locator('#editor .error')).toContainText('изменена другим');
     await expect(second.getByLabel('Содержимое / описание')).toHaveValue('Unsaved text');
     await second.close();
-    await tab(admin.page,'Document '+payload);await tab(admin.page,'История версий');
+    await tab(admin.page,'Карточка');await tab(admin.page,'История версий');
     await expect(admin.page.locator('.history').last()).toContainText(payload);
     const download=admin.page.waitForEvent('download');
     await admin.page.locator('.history').last().getByRole('button',{name:'Скачать эту версию'}).click();
@@ -115,20 +115,20 @@ const {randomUUID}=require('node:crypto');
       if(['PM','ANALYST'].includes(role)){
         await tab(page,'Редактировать');
         if(role==='PM')await page.getByLabel('Статус',{exact:true}).selectOption('approved');
-        else {await expect(page.getByLabel('Статус',{exact:true})).toHaveValue('draft');await page.getByLabel('Описание',{exact:true}).fill('Analyst revision');}
+        else {await expect(page.getByLabel('Статус',{exact:true})).toHaveValue('draft');await page.getByLabel('Описание').fill('Analyst revision');}
+        await page.getByLabel('Комментарий к изменению статуса').fill('Проверено');
         await tab(page,'Сохранить');await expect(page.locator('#modal')).not.toBeVisible();
         assert.equal((await user.api(root+'/requirements/'+rid)).status,role==='PM'?'approved':'draft');
       }else await tab(page,'Закрыть');
       await tab(page,'Документы');
       await expect(page.getByRole('button',{name:'+ Документ',exact:true})).toHaveCount(['PM','ANALYST','DEV'].includes(role)?1:0);
-      await tab(page,'Document '+payload);await tab(page,'История версий');await safe(page);await tab(page,'Закрыть');
+      await tab(page,'Карточка');await tab(page,'История версий');await safe(page);await tab(page,'Закрыть');
       await tab(page,'Команда');
       await expect(page.getByRole('button',{name:'+ Добавить участника',exact:true})).toHaveCount(role==='PM'?1:0);
       if(role==='PM'){
         await tab(page,'+ Добавить участника');
         await expect(page.getByLabel('Пользователь')).toBeFocused();
         await page.getByLabel('Пользователь').selectOption(String(users.VIEWER.id));
-        await page.getByLabel('Роль в проекте').selectOption('VIEWER');
         await tab(page,'Сохранить');await expect(page.locator('#modal')).not.toBeVisible();
       }
       await tab(page,'Задачи');
@@ -139,9 +139,9 @@ const {randomUUID}=require('node:crypto');
       if(role==='DEV'){
         // Ошибка сети сохраняет комментарий и не выбрасывает исключение из catch.
         await page.route('**/api'+root+'/comments',route=>route.abort(),{times:1});
-        await page.getByLabel('Комментарий',{exact:true}).fill('Retried comment');await tab(page,'Отправить');
+        await page.getByLabel('Комментарий').fill('Retried comment');await tab(page,'Отправить');
         await expect(page.locator('#comment-form .error')).toContainText('Нет связи');
-        await expect(page.getByLabel('Комментарий',{exact:true})).toHaveValue('Retried comment');
+        await expect(page.getByLabel('Комментарий')).toHaveValue('Retried comment');
         // Повторное submit во время запроса не должно создавать две записи.
         let release;const gate=new Promise(resolve=>release=resolve);let posts=0;
         await page.route('**/api'+root+'/comments',async route=>{posts++;await gate;await route.continue();});
@@ -152,7 +152,7 @@ const {randomUUID}=require('node:crypto');
       }
       await tab(page,'Закрыть');
       if(['DEV','QA'].includes(role)){
-        await tab(page,'+ Задача');await page.getByLabel('Название',{exact:true}).fill(role+' own task');
+        await tab(page,'+ Задача');await page.getByLabel('Название').fill(role+' own task');
         await expect(page.getByLabel('Тип',{exact:true})).toHaveValue(role==='DEV'?'dev':'test');
         await tab(page,'Сохранить');await expect(page.locator('#modal')).not.toBeVisible();
         await page.getByLabel('Статус задачи '+role+' own task',{exact:true}).selectOption('done');
@@ -164,7 +164,7 @@ const {randomUUID}=require('node:crypto');
         for(const name of ['Обзор','Требования','Задачи','Этапы','Документы','Команда','Отчёты','История']){
           await tab(page,name);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name+' mobile overflow');
         }
-        await tab(page,'Документы');await tab(page,'Document '+payload);
+        await tab(page,'Документы');await tab(page,'Карточка');
         await admin.page.getByRole('link',{name:'Команда и доступ',exact:true}).click();
         const accountRow=admin.page.getByRole('row').filter({hasText:users.VIEWER.email});
         await accountRow.getByRole('button',{name:'Заблокировать',exact:true}).click();
@@ -185,7 +185,7 @@ const {randomUUID}=require('node:crypto');
         await expect(page.getByRole('heading',{name:'Вход в систему'})).toBeVisible();
         await user.api('/login','POST',{email:users.QA.email,password},401);
         await page.getByLabel('Электронная почта').fill(users.QA.email);
-        await page.getByLabel('Пароль',{exact:true}).fill(password+'-new');await tab(page,'Войти');
+        await page.getByLabel('Пароль *',{exact:true}).fill(password+'-new');await tab(page,'Войти');
         await expect(page.getByRole('heading',{name:'Проекты',exact:true})).toBeVisible();
       }
       await user.context.close();

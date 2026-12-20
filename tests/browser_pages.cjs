@@ -25,8 +25,8 @@ if (!password) throw new Error('HF_TEST_PASSWORD required for disposable install
   }
   try{
     const admin=await session(process.env.HF_TEST_EMAIL||'admin@example.local',password);
-    const suffix=randomUUID();const pass='Synthetic-'+suffix;
-    const users={};for(const role of ['PM','ANALYST','DEV','QA','VIEWER']){const email=role.toLowerCase()+'-'+suffix+'@example.local';const result=await admin.api('/users','POST',{email,full_name:role+' '+suffix,password:pass,role},201);users[role]={id:result.id,email};}
+    const suffix=randomUUID();const pass='Synthetic!1-'+suffix;
+    const users={};for(const role of ['PM','ANALYST','DEV','QA','VIEWER']){const email=role.toLowerCase()+'-'+suffix+'@example.ru';const result=await admin.api('/users','POST',{email,full_name:'Тестовый Пользователь',password:pass,role},201);users[role]={id:result.id,email};}
     const {id:pid}=await admin.api('/projects','POST',{name:'Routes '+suffix,start_date:'2026-01-01'},201);
     for(const [role,user] of Object.entries(users))await admin.api(`/projects/${pid}/members`,'POST',{user_id:user.id,role});
     const {id:tid}=await admin.api(`/projects/${pid}/tasks`,'POST',{title:'Assigned '+suffix},201);

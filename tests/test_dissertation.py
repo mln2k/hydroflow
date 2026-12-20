@@ -74,8 +74,9 @@ class PagesTests(HTTPFixture):
         for field, value in [('role', 'ADMIN'), ('active', False), ('email', 'new@example.local')]:
             self.assertEqual(self.request('/account', 'PATCH', {field: value})[0], 403)
         self.assertEqual(self.request('/account', 'PATCH', {'full_name': ''})[0], 400)
-        self.assertEqual(self.request('/account', 'PATCH', {'full_name': 'Имя <script>'})[0], 200)
-        self.assertEqual(self.request('/account')[1]['user']['full_name'], 'Имя <script>')
+        self.assertEqual(self.request('/account', 'PATCH', {'full_name': 'Имя <script>'})[0], 400)
+        self.assertEqual(self.request('/account', 'PATCH', {'full_name': 'Иван Иванов'})[0], 200)
+        self.assertEqual(self.request('/account')[1]['user']['full_name'], 'Иван Иванов')
         self.assertEqual(self.request('/account', 'PATCH', {'full_name': 'CSRF'}, csrf=False)[0], 403)
 
     def test_flask_host_origin_and_request_limits(self):
@@ -196,12 +197,22 @@ class NewIntegrityTests(Fixture):
             s.save_entity(db,self.admin,self.pid,'documents',dict(content='v2',version=1),did)
             s.comment(db,self.admin,self.pid,dict(entity_type='tasks',entity_id=tid,text='Comment'))
             tables = ['users','projects','project_members','stages','requirements','requirement_versions','tasks','task_assignments','documents','document_versions','comments','audit_log','sessions']
+            db.execute("ALTER TABLE project_members ADD COLUMN role TEXT NOT NULL DEFAULT 'PM'")
+            db.execute("ALTER TABLE users DROP COLUMN permissions")
+            db.execute("ALTER TABLE projects DROP COLUMN archived_at")
+            db.execute("DELETE FROM schema_migrations WHERE version > 2")
             before = {t:db.all(f'SELECT * FROM {t} ORDER BY id') for t in tables}
+            for member in before['project_members']:
+                del member['role']
+            for user in before['users']:
+                user['permissions'] = '{}'
+            for project in before['projects']:
+                project['archived_at'] = None
         migrate(self.url)
         migrate(self.url)
         with transaction(self.url) as db:
             self.assertEqual(before, {t:db.all(f'SELECT * FROM {t} ORDER BY id') for t in tables})
-            self.assertEqual(db.all('SELECT version FROM schema_migrations ORDER BY version'), [{'version':1},{'version':2}])
+            self.assertEqual(db.all('SELECT version FROM schema_migrations ORDER BY version'), [{'version':n} for n in range(1,6)])
             self.assertEqual(json.loads(before['document_versions'][0]['snapshot'])['file_base64'], base64.b64encode(b'old bytes').decode())
 
     def test_concurrent_migration_is_idempotent(self):
@@ -212,4 +223,4 @@ class NewIntegrityTests(Fixture):
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             list(pool.map(lambda _:migrate(self.url), range(2)))
         with transaction(self.url) as db:
-            self.assertEqual(db.one('SELECT COUNT(*) n FROM schema_migrations')['n'], 2)
+            self.assertEqual(db.one('SELECT COUNT(*) n FROM schema_migrations')['n'], 5)
