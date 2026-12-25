@@ -15,7 +15,7 @@ function updateClock(){
 }
 setInterval(updateClock,1000);
 function projectMenu(){
-  const projects=state.projects.filter(p=>!p.archived_at);
+  const projects=state.projects.filter(p=>!p.archived_at||p.id===state.p?.id);
   if(!projects.length)return '';
   return `<details class="project-menu" ${state.page==='projects'||state.p?'open':''}>
     <summary>Доступные проекты</summary>

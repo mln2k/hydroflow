@@ -2,7 +2,6 @@ import argparse
 import getpass
 import logging
 import os
-import secrets
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path

@@ -254,8 +254,6 @@ def insert_copy(db, user, pid, entity, record, *, shift=timedelta(), links=None)
                 data[field] = (date.fromisoformat(data[field]) + shift).isoformat()
             except (ValueError, OverflowError):
                 raise Error('Даты копии выходят за допустимый диапазон') from None
-    if entity == 'tasks' and not permitted(user, 'tasks') and user['role'] in ('DEV', 'QA'):
-        require(user, 'task_create')
     if links is not None and entity == 'tasks':
         data.update(requirement_id=links['requirements'].get(record['requirement_id']),
                     stage_id=links['stages'].get(record['stage_id']))
@@ -333,15 +331,16 @@ def save_entity(db, user, pid, entity, data, eid=None):
     data = {**(old or {}), **data}
     if entity != 'tasks':
         require(user, entity)
-    elif not permitted(user, 'tasks'):
-        require(user, 'task_status' if old else 'task_create')
-        if old:
-            if set(incoming) != {'status'} or not db.one(
-                'SELECT id FROM task_assignments WHERE task_id=? AND user_id=?', (eid,user['id'])
-            ):
-                raise Error("Можно менять только статус назначенной вам задачи", 403)
-        elif role in ('DEV', 'QA') and data.get('type') != ('dev' if role == 'DEV' else 'test'):
+    elif not old:
+        require(user, 'task_create')
+        if not permitted(user, 'tasks') and role in ('DEV', 'QA') and data.get('type') != ('dev' if role == 'DEV' else 'test'):
             raise Error("Вы можете создавать задачи своего направления", 403)
+    elif not permitted(user, 'tasks'):
+        require(user, 'task_status')
+        if set(incoming) != {'status'} or not db.one(
+            'SELECT id FROM task_assignments WHERE task_id=? AND user_id=?', (eid,user['id'])
+        ):
+            raise Error("Можно менять только статус назначенной вам задачи", 403)
     if entity == 'requirements':
         values = dict(code=text(data,'code',limit=30), title=text(data,'title'), description=text(data,'description',limit=20000),
                       priority=choice(data,'priority',PRIORITIES,'medium'),
@@ -467,7 +466,7 @@ def project_detail(db, user, pid):
 
 
 def comment(db,user,pid,data):
-    role = project_role(db,user,pid,write=True)
+    project_role(db,user,pid,write=True)
     require(user, 'comments')
     entity = choice(data,'entity_type',('requirements','tasks','documents'))
     eid = number(data.get('entity_id'))

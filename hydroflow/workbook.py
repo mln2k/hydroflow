@@ -2,6 +2,7 @@
 from io import BytesIO
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -13,7 +14,7 @@ PRIORITIES = {'low': 'Низкий', 'medium': 'Средний', 'high': 'Выс
 def write_sheet(sheet, headers, rows, widths):
     sheet.append(headers)
     for row in rows:
-        sheet.append(row)
+        sheet.append([ILLEGAL_CHARACTERS_RE.sub('', value) if isinstance(value, str) else value for value in row])
         for cell, value in zip(sheet[sheet.max_row], row):
             if isinstance(value, str):
                 cell.data_type = 's'
