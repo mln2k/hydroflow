@@ -12,17 +12,22 @@
 | POST | `/logout` | Завершение текущей сессии, тело `{}` |
 | POST | `/password` | `current_password`, `password`; завершает все сессии пользователя |
 | GET | `/users` | Каталог пользователей для системных ADMIN/PM |
-| GET | `/projects/{p}/member-candidates` | ADMIN или PM этого проекта: активные пользователи для подбора участников (`id`, `email`, `full_name`, `active`), независимо от системной роли PM |
+| GET | `/projects/{p}/member-candidates` | Право `members`: активные пользователи для подбора участников |
 | POST | `/users` | ADMIN: `email`, `full_name`, `role`, `password` |
-| PATCH | `/users/{id}` | ADMIN: `active` (boolean), `role`; свою роль/активность менять нельзя |
+| PATCH | `/users/{id}` | ADMIN: `active`, `role`, `full_name`, `email`, `password`, `permissions` |
 | GET | `/projects` | Доступные проекты и статистика |
 | POST | `/projects` | ADMIN/PM: `name`, `description`, `customer`, `start_date`, `end_date`, `status` |
 | GET | `/projects/{p}` | Проект с требованиями, задачами, этапами, документами, участниками, обсуждением и последними 100 действиями |
-| PATCH | `/projects/{p}` | ADMIN/PM проекта: изменение реквизитов |
-| POST | `/projects/{p}/members` | `user_id`, `role`; добавление или смена роли |
+| PATCH | `/projects/{p}` | Право `projects`: изменение реквизитов |
+| POST | `/projects/{p}/members` | `user_id`: добавить участника |
 | DELETE | `/projects/{p}/members` | `user_id`; удаление участника без назначенных задач |
 | POST | `/projects/{p}/comments` | `entity_type`, `entity_id`, `text` |
 | GET | `/projects/{p}/report` | Полный отчёт, включая связи изменённых требований |
+| GET | `/projects/{p}/report.xlsx` | Оформленная книга Excel |
+| PATCH | `/projects/{p}/archive` | `archived` (boolean), право `projects` |
+| DELETE | `/projects/{p}` | ADMIN, только для архивного проекта, тело `{}` |
+| POST | `/projects/{p}/copy` | `name`, `start_date`, `end_date`, `user_ids`; копирование проекта |
+| POST | `/projects/{p}/import` | `source_project_id`, `entity`, `ids`; копирование выбранных записей |
 | GET | `/projects/{p}/report.csv` | Выгрузка задач с BOM UTF-8 и защитой от CSV-формул |
 
 Для сущностей `requirements`, `tasks`, `documents`, `stages`:
@@ -56,7 +61,7 @@
 | Метод | Путь после /api | Данные / результат |
 | --- | --- | --- |
 | GET | `/account` | public user (id/email/full_name/role), доступные projects, назначенные tasks; без хеша/сессионных секретов |
-| PATCH | `/account` | только full_name, непустое до 150 символов; role/active/email и любые другие поля → 403 |
+| PATCH | `/account` | только full_name, имя и фамилия кириллицей, кроме ADMIN; role/active/email и любые другие поля → 403 |
 | GET | `/feedback` | Только обращения текущего пользователя; ADMIN здесь также видит только свои |
 | POST | `/feedback` | subject (1–160), category (question/bug/suggestion), body (1–10000), request_key (16–80: буквы/цифры/_/-); 201 новый id или 200 replay |
 | GET | `/feedback/{id}` | Автор или ADMIN; чужой/неизвестный ID → 404 |
@@ -65,4 +70,4 @@
 
 Автор/время/начальный статус обращения задаются сервером; переданные клиентом user_id/created_at/status не используются. Один request_key у одного автора с другим текстом → 409. Лимит: 5 новых обращений за скользящий час; повтор уже сохранённой записи не тратит лимит. Обращения и ответ не отправляются во внешнюю почту. Время хранится в UTC.
 
-Системный каталог GET /users оставлен совместимым для ADMIN/PM; HTML-админпанель /admin/users и все изменения пользователей доступны только ADMIN. Проектный PM получает кандидатов через /projects/{p}/member-candidates независимо от своей системной роли. Менять собственную системную роль/активность нельзя; изменения отзывают сессии.
+Системный каталог GET /users оставлен совместимым для ADMIN/PM; HTML-админпанель /admin/users и все изменения пользователей доступны только ADMIN. Проектные роли заменены системными. Права можно переопределить для пользователя во всех доступных ему проектах. Менять собственную системную роль/активность нельзя; изменения отзывают сессии.
