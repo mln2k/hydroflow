@@ -6,7 +6,7 @@ const {readFile}=require('node:fs/promises');
 const {randomUUID}=require('node:crypto');
 
 (async()=>{
-  const browser=await chromium.launch({headless:true,channel:process.env.HF_BROWSER_CHANNEL||undefined});
+  const browser=await chromium.launch({headless:true,channel:process.env.HF_BROWSER_CHANNEL||undefined,executablePath:process.env.HF_BROWSER_EXECUTABLE||undefined});
   try{
     const base=process.env.HF_TEST_URL||'http://127.0.0.1:8000';
     const suffix=randomUUID();
@@ -19,7 +19,7 @@ const {randomUUID}=require('node:crypto');
       const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
       await page.goto(base);
       await page.getByLabel('Электронная почта').fill(email);
-      await page.getByLabel('Пароль *',{exact:true}).fill(pass);
+      await page.getByLabel(/^Пароль(?: \*)?$/).fill(pass);
       await page.getByRole('button',{name:'Войти',exact:true}).click();
       await expect(page.getByRole('heading',{name:'Проекты',exact:true})).toBeVisible();
       const me=await (await context.request.get(base+'/api/me')).json();
@@ -61,10 +61,10 @@ const {randomUUID}=require('node:crypto');
     // Этап, связь задачи и поиск через интерфейс.
     await tab(admin.page,'Этапы');await tab(admin.page,'+ Этап');
     await admin.page.getByLabel('Название').fill('Audit stage');
-    await admin.page.getByLabel('Начало',{exact:true}).fill('2026-02-01');
-    await admin.page.getByLabel('Окончание',{exact:true}).fill('2026-01-01');
+    await admin.page.getByLabel(/^Начало(?: \*)?$/).fill('2026-02-01');
+    await admin.page.getByLabel(/^Окончание(?: \*)?$/).fill('2026-01-01');
     await tab(admin.page,'Сохранить');await expect(admin.page.locator('#editor .error')).toContainText('раньше');
-    await admin.page.getByLabel('Окончание',{exact:true}).fill('2026-03-01');
+    await admin.page.getByLabel(/^Окончание(?: \*)?$/).fill('2026-03-01');
     await tab(admin.page,'Сохранить');await expect(admin.page.locator('#modal')).not.toBeVisible();
     await tab(admin.page,'Задачи');await tab(admin.page,'Task '+payload);await tab(admin.page,'Редактировать');
     await admin.page.getByLabel('Этап',{exact:true}).selectOption({label:'Audit stage'});
@@ -76,8 +76,11 @@ const {randomUUID}=require('node:crypto');
     // Выгрузки проверяются по содержимому, включая защиту от CSV-формул.
     await admin.api(root+'/tasks','POST',{title:'=HYPERLINK("https://invalid.example")'},201);
     await tab(admin.page,'Отчёты');
-    const csvDownload=admin.page.waitForEvent('download');await admin.page.getByRole('link',{name:'Скачать задачи в CSV'}).click();
-    assert.match(await readFile(await (await csvDownload).path(),'utf8'),/'=HYPERLINK/);
+    const excelDownload=admin.page.waitForEvent('download');await admin.page.getByRole('link',{name:'Скачать отчёт Excel'}).click();
+    const excel=await excelDownload;assert.equal(excel.suggestedFilename(),'report.xlsx');
+    assert.equal((await readFile(await excel.path())).subarray(0,2).toString(),'PK');
+    const csv=await admin.context.request.get(base+'/api'+root+'/report.csv');
+    assert.match(await csv.text(),/'=HYPERLINK/);
     const jsonDownload=admin.page.waitForEvent('download');await tab(admin.page,'Скачать полный отчёт JSON');
     const report=JSON.parse(await readFile(await (await jsonDownload).path(),'utf8'));
     assert.equal(report.project,project);assert.equal(report.total_tasks,2);
@@ -185,7 +188,7 @@ const {randomUUID}=require('node:crypto');
         await expect(page.getByRole('heading',{name:'Вход в систему'})).toBeVisible();
         await user.api('/login','POST',{email:users.QA.email,password},401);
         await page.getByLabel('Электронная почта').fill(users.QA.email);
-        await page.getByLabel('Пароль *',{exact:true}).fill(password+'-new');await tab(page,'Войти');
+        await page.getByLabel(/^Пароль(?: \*)?$/).fill(password+'-new');await tab(page,'Войти');
         await expect(page.getByRole('heading',{name:'Проекты',exact:true})).toBeVisible();
       }
       await user.context.close();
@@ -201,6 +204,6 @@ const {randomUUID}=require('node:crypto');
     await expect(admin.page.getByRole('button',{name:'Повторить загрузку'})).toBeVisible();
     await tab(admin.page,'Повторить загрузку');await expect(admin.page.getByRole('heading',{name:'Вход в систему'})).toBeVisible();
     assert.deepEqual(errors,[]);
-    console.log('Browser audit: OK — roles, project PM, approval, conflict, old attachment bytes, rendered XSS, retry, duplicate submit, mobile tabs, stages, search, CSV/JSON/print, password, blocking, expired session');
+    console.log('Browser audit: OK — roles, system PM, approval, conflict, old attachment bytes, rendered XSS, retry, duplicate submit, mobile tabs, stages, search, XLSX/CSV/JSON/print, password, blocking, expired session');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

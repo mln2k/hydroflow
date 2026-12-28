@@ -58,6 +58,7 @@ jobs:
           node tests/browser_smoke.cjs
           node tests/browser_audit.cjs
           node tests/browser_pages.cjs
+          node tests/browser_workflows.cjs
           HF_BROWSER=firefox node tests/browser_pages.cjs
         env:
           HYDROFLOW_ADMIN_PASSWORD: CI-only-password-2468!

@@ -3,14 +3,14 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({headless:true,channel:process.env.HF_BROWSER_CHANNEL||undefined});
+  const browser=await chromium.launch({headless:true,channel:process.env.HF_BROWSER_CHANNEL||undefined,executablePath:process.env.HF_BROWSER_EXECUTABLE||undefined});
   const page=await browser.newPage({viewport:{width:1440,height:1000}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('401'))errors.push(m.text());});
   await page.goto(process.env.HF_TEST_URL||'http://127.0.0.1:8000');
   await page.getByLabel('Электронная почта').fill(process.env.HF_TEST_EMAIL||'admin@example.local');
-  await page.getByLabel('Пароль *',{exact:true}).fill(process.env.HF_TEST_PASSWORD);
+  await page.getByLabel(/^Пароль(?: \*)?$/).fill(process.env.HF_TEST_PASSWORD);
   await page.getByRole('button',{name:'Войти',exact:true}).click();
   await page.getByRole('heading',{name:'Проекты',exact:true}).waitFor();
   await page.getByRole('button',{name:'+ Новый проект'}).click();

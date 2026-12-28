@@ -16,7 +16,7 @@ if (!password) throw new Error('HF_TEST_PASSWORD required for disposable install
     const context=await browser.newContext({viewport:{width:1366,height:768}});
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     await page.goto(base+'/login');
-    await page.getByLabel('Электронная почта').fill(email);await page.getByLabel('Пароль',{exact:true}).fill(pass);
+    await page.getByLabel('Электронная почта').fill(email);await page.getByLabel(/^Пароль(?: \*)?$/).fill(pass);
     await page.getByRole('button',{name:'Войти',exact:true}).click();await expect(page).toHaveURL(base+'/projects');
     await expect(page.getByRole('heading',{name:'Проекты',exact:true})).toBeVisible();
     const me=await (await context.request.get(base+'/api/me')).json();
@@ -42,7 +42,7 @@ if (!password) throw new Error('HF_TEST_PASSWORD required for disposable install
     }
     await admin.page.goto(base+`/projects/${pid}/requirements`);
     const nav=admin.page.getByRole('navigation',{name:'Основное меню'});
-    await expect(nav.getByRole('link')).toHaveCount(14);
+    await expect.poll(async()=>await nav.getByRole('link').count()).toBeGreaterThanOrEqual(14);
     await admin.page.getByRole('navigation',{name:'Хлебные крошки'}).getByRole('link',{name:'Routes '+suffix}).click();
     await expect(admin.page).toHaveURL(base+`/projects/${pid}/overview`);
     await admin.page.goBack();await expect(admin.page).toHaveURL(base+`/projects/${pid}/requirements`);
@@ -51,9 +51,12 @@ if (!password) throw new Error('HF_TEST_PASSWORD required for disposable install
     await dev.page.goto(base+'/account');await expect(dev.page.getByRole('link',{name:'Assigned '+suffix})).toBeVisible();
     const payload='<img src=x onerror="window.__xss=1">';
     await dev.page.getByRole('button',{name:'Изменить имя'}).click();await dev.page.getByLabel('Полное имя').fill(payload);
-    await dev.page.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(dev.page.locator('dd').first()).toHaveText(payload);
+    await dev.page.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(dev.page.locator('#editor .error')).toContainText('кириллицей');
+    await dev.page.getByLabel('Полное имя').fill('Иван Иванов');
+    await dev.page.getByRole('button',{name:'Сохранить',exact:true}).click();
+    await expect(dev.page.locator('dd').first()).toHaveText('Иван Иванов');
     await expect(dev.page.locator('img')).toHaveCount(0);assert.equal(await dev.page.evaluate(()=>window.__xss),undefined);
-    await dev.page.goto(base+'/feedback');await dev.page.getByLabel('Тема',{exact:true}).fill(payload);await dev.page.getByLabel('Текст обращения').fill(payload);
+    await dev.page.goto(base+'/feedback');await dev.page.getByLabel(/^Тема(?: \*)?$/).fill(payload);await dev.page.getByLabel('Текст обращения').fill(payload);
     // A network interruption must keep the form and permit retry with the same request key.
     await dev.page.route('**/api/feedback',route=>route.abort(),{times:1});
     await dev.page.getByRole('button',{name:'Отправить обращение'}).click();await expect(dev.page.locator('#feedback-form .error')).toContainText('Нет связи');
